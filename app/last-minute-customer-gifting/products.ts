@@ -28,34 +28,6 @@ export const products = [
     ]
   },
   {
-    "id": "metal-keychain",
-    "name": "Metal keychain",
-    "detail": "Double side",
-    "category": "Keychains",
-    "tiers": [
-      {
-        "min": 1,
-        "price": 50
-      },
-      {
-        "min": 10,
-        "price": 45
-      },
-      {
-        "min": 25,
-        "price": 40
-      },
-      {
-        "min": 50,
-        "price": 35
-      },
-      {
-        "min": 100,
-        "price": 30
-      }
-    ]
-  },
-  {
     "id": "acrylic-keychain",
     "name": "Acrylic keychain",
     "detail": "Single side",
@@ -280,70 +252,6 @@ export const products = [
       {
         "min": 500,
         "price": 18
-      }
-    ]
-  },
-  {
-    "id": "photo-8",
-    "name": "Acrylic photo sheet",
-    "detail": "8″ × 8″ · 5 mm",
-    "category": "Photo gifts",
-    "tiers": [
-      {
-        "min": 1,
-        "price": 420
-      },
-      {
-        "min": 5,
-        "price": 399
-      }
-    ]
-  },
-  {
-    "id": "photo-4",
-    "name": "Acrylic photo sheet",
-    "detail": "4″ × 6″ · 5 mm",
-    "category": "Photo gifts",
-    "tiers": [
-      {
-        "min": 1,
-        "price": 299
-      },
-      {
-        "min": 5,
-        "price": 250
-      }
-    ]
-  },
-  {
-    "id": "photo-10",
-    "name": "Acrylic photo sheet",
-    "detail": "8″ × 10″ · 5 mm",
-    "category": "Photo gifts",
-    "tiers": [
-      {
-        "min": 1,
-        "price": 499
-      },
-      {
-        "min": 5,
-        "price": 450
-      }
-    ]
-  },
-  {
-    "id": "photo-24",
-    "name": "Acrylic photo sheet",
-    "detail": "12″ × 24″ · 5 mm",
-    "category": "Photo gifts",
-    "tiers": [
-      {
-        "min": 1,
-        "price": 799
-      },
-      {
-        "min": 5,
-        "price": 750
       }
     ]
   },

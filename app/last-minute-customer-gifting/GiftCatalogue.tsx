@@ -31,7 +31,7 @@ export default function GiftCatalogue() {
   const total=orderedProducts.reduce((sum,item)=>{const q=Number(quantities[item.id]??item.tiers[0].min);return sum+(unitPrice(item.tiers,q)??0)*q;},0);
   const message=["Hi PurelyJid! I would like to place an order.",...orderedProducts.flatMap((item,index)=>{
     const q=Number(quantities[item.id]??item.tiers[0].min),rate=unitPrice(item.tiers,q)??0;
-    return ["",`${index+1}. ${item.name} (${item.detail})`,item.id==="metal-keychain"?`Shape / finish: ${keychainShape}, ${keychainFinish}`:"",variants[item.id]?`Variant / size: ${variants[item.id]}`:"",`Quantity: ${q}`,`Price per piece: ${money(rate)}`,`Item total: ${money(rate*q)}`].filter(Boolean);
+    return ["",`${index+1}. ${item.name} (${item.detail})`,variants[item.id]?`Variant / size: ${variants[item.id]}`:"",`Quantity: ${q}`,`Price per piece: ${money(rate)}`,`Item total: ${money(rate*q)}`].filter(Boolean);
   }),"",`Product total: ${money(total)}`,personalisation&&`Personalisation / notes: ${personalisation}`,requiredDate&&`Required date: ${requiredDate}`,`Fulfilment: ${fulfilment}`].filter(Boolean).join("\n");
 
   async function submitOrder(){
