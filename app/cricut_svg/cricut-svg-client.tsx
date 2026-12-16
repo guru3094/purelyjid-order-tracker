@@ -12,7 +12,7 @@ const FONTS = [
   ["PF07", "Stars & Love"], ["PF08", "Monarda"],
 ] as const;
 type Row = { id: string; content: string; fontCode: string; width: string; quantity: string };
-type Outline = { diagnostic?: { content: string; fontCode: string; pdfBase64: string; convertedSvg: string; weldedPath: string; fillRule: string }; path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
+type Outline = { diagnostics?: { content: string; fontCode: string; pdfBase64: string; convertedSvg: string; weldedPath: string; fillRule: string }[]; path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
 type ArtworkRow = { id: string; file: File | null; preview: string; link: string; sizeBy: ArtworkSizeMode; sizeValue: string; imageBounds: ArtworkBounds | null; quantity: string; threshold: string; minArea: string; invert: boolean; outline: ArtworkOutline | null; approved: boolean };
 function row(): Row { return { id: crypto.randomUUID(), content: "", fontCode: "PF01", width: "", quantity: "1" }; }
 function artworkRow(): ArtworkRow { return { id: crypto.randomUUID(), file: null, preview: "", link: "", sizeBy: "width", sizeValue: "", imageBounds: null, quantity: "1", threshold: "180", minArea: "8", invert: false, outline: null, approved: false }; }
@@ -33,7 +33,7 @@ function download(blob: Blob, filename: string) {
 }
 
 export default function CricutSvgClient({ initialOrderNumber = "" }: { initialOrderNumber?: string }) {
-  const [diagnostics, setDiagnostics] = useState<NonNullable<Outline["diagnostic"]>[]>([]);
+  const [diagnostics, setDiagnostics] = useState<NonNullable<Outline["diagnostics"]>>([]);
   const [rows, setRows] = useState<Row[]>([row()]);
   const [artworks, setArtworks] = useState<ArtworkRow[]>([]);
   const [artworkBusy, setArtworkBusy] = useState("");
@@ -132,9 +132,9 @@ export default function CricutSvgClient({ initialOrderNumber = "" }: { initialOr
         outline = data as Outline;
         outlineCache.current.set(cacheKey, outline);
       }
-      if (outline.diagnostic) {
-        const diagnostic = outline.diagnostic;
-        setDiagnostics(old => [...old.filter(d => d.content !== diagnostic.content || d.fontCode !== diagnostic.fontCode), diagnostic]);
+      if (outline.diagnostics?.length) {
+        const captures = outline.diagnostics;
+        setDiagnostics(old => [...old.filter(d => !captures.some(c => c.content === d.content && c.fontCode === d.fontCode)), ...captures]);
       }
       // Canva's rendered ink bounds establish the exact physical width.
       const b = outline.bounds;
