@@ -12,27 +12,37 @@ type Outline = { path: string; bounds: { x1: number; y1: number; x2: number; y2:
 
 // Script letters can overlap in Canva. Cricut otherwise cuts the shared edges
 // inside the word. Unite each glyph's filled shape while keeping its counters.
-function weldGlyphs(paths: { data: string; rule: "nonzero" | "evenodd" }[]): string {
+function weldGlyphs(pathData: string): string {
   const scope = new paper.PaperScope();
   scope.setup(new scope.Size(1, 1));
   try {
-    // Preserve each source compound path and its fill semantics before union.
-    // Contour order is not a reliable indication of which glyph owns a hole.
-    const shapes = paths.map(({ data, rule }) => {
-      const shape = new scope.CompoundPath(data);
-      shape.fillRule = rule;
-      if (!shape.children.length) throw new Error("Canva returned no closed glyph contours.");
-      // Normalize nested contours to nonzero winding for boolean operations.
-      return shape.reorient(rule === "nonzero", true);
-    });
-    let welded: paper.PathItem = shapes[0];
-    for (const next of shapes.slice(1)) {
+    const source = new scope.CompoundPath(pathData);
+    const contours = source.children as paper.Path[];
+    if (!contours.length) throw new Error("Canva returned no closed glyph contours.");
+    const outer = contours.reduce((largest, contour) =>
+      Math.abs(contour.area) > Math.abs(largest.area) ? contour : largest);
+    const outerSign = Math.sign(outer.area);
+    if (!outerSign) throw new Error("Canva returned a zero-area glyph contour.");
+    const glyphs: paper.CompoundPath[] = [];
+    let glyph: paper.CompoundPath | undefined;
+    for (const contour of contours) {
+      if (Math.sign(contour.area) === outerSign) {
+        glyph = new scope.CompoundPath("");
+        glyph.addChild(contour.clone());
+        glyphs.push(glyph);
+      } else if (glyph) {
+        glyph.addChild(contour.clone());
+      } else {
+        throw new Error("Canva returned a counter without a letter outline.");
+      }
+    }
+    let welded: paper.PathItem = glyphs[0];
+    for (const next of glyphs.slice(1)) {
       const joined = welded.unite(next, { insert: false });
       welded.remove();
       next.remove();
       welded = joined;
     }
-    welded.reorient(true, true);
     if (!welded.pathData) throw new Error("Could not weld the font outlines for cutting.");
     return welded.pathData;
   } finally {
@@ -65,10 +75,9 @@ export function extractOutline(svg: string): Outline {
   if (viewBox.length !== 4 || viewBox.some(v => !Number.isFinite(v)) || viewBox[2] <= 0 || viewBox[3] <= 0) {
     throw new Error("Canva returned a vector page without valid dimensions.");
   }
-  const paths: { data: string; rule: "nonzero" | "evenodd" }[] = [];
-  function visit(node: XmlElement, parentTransforms: string[], inheritedRule: "nonzero" | "evenodd" = "nonzero") {
-    const declaredRule = node.getAttribute("fill-rule");
-    const pathRule = declaredRule === "evenodd" || declaredRule === "nonzero" ? declaredRule : inheritedRule;
+  const paths: string[] = [];
+  let rule: "nonzero" | "evenodd" | null = null;
+  function visit(node: XmlElement, parentTransforms: string[]) {
     const tag = node.localName || node.tagName;
     if (["title", "desc", "metadata"].includes(tag)) return;
     if (tag === "defs" && node.getElementsByTagName("*").length === 0) return;
@@ -96,19 +105,22 @@ export function extractOutline(svg: string): Outline {
       const rectangle = segments.length === 5 && ["M", "L", "L", "L", "Z"].every((command, index) => segments[index] === command);
       if (white && fullPage && rectangle) return; // Canva PDF page backgrounds are not cut designs.
       if (white) throw new Error("Canva export contains a white shape other than the page background.");
-      paths.push({ data: transformed.toString(), rule: pathRule });
+      const pathRule = node.getAttribute("fill-rule") === "evenodd" ? "evenodd" : "nonzero";
+      if (rule && rule !== pathRule) throw new Error("Canva returned mixed fill rules that cannot be merged into one cut design.");
+      rule = pathRule;
+      paths.push(transformed.toString());
       return;
     }
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 1) visit(child as XmlElement, transforms, pathRule);
+      if (child.nodeType === 1) visit(child as XmlElement, transforms);
     }
   }
   visit(root, []);
   if (!paths.length) throw new Error("Canva returned no cut paths for this text.");
-  const path = weldGlyphs(paths);
+  const path = weldGlyphs(paths.join(" "));
   const [x1, y1, x2, y2] = svgPathBbox(path);
   if (![x1, y1, x2, y2].every(Number.isFinite) || x2 <= x1 || y2 <= y1) throw new Error("Canva returned invalid outline bounds.");
-  return { path, bounds: { x1, y1, x2, y2 }, fillRule: "nonzero" };
+  return { path, bounds: { x1, y1, x2, y2 }, fillRule: rule || "nonzero" };
 }
 
 async function renderCanvaOutline(content: string, fontCode: string, token: string): Promise<Outline> {
