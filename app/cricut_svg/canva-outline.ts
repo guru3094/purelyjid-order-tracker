@@ -36,6 +36,12 @@ function weldGlyphs(pathData: string): string {
         throw new Error("Canva returned a counter without a letter outline.");
       }
     }
+    // Normalize only the contours within each original glyph before welding.
+    // Never apply even-odd to the combined overlapping letters.
+    for (const shape of glyphs) {
+      shape.reorient(false, true);
+      shape.fillRule = "nonzero";
+    }
     let welded: paper.PathItem = glyphs[0];
     for (const next of glyphs.slice(1)) {
       const joined = welded.unite(next, { insert: false });
@@ -120,7 +126,7 @@ export function extractOutline(svg: string): Outline {
   const path = weldGlyphs(paths.join(" "));
   const [x1, y1, x2, y2] = svgPathBbox(path);
   if (![x1, y1, x2, y2].every(Number.isFinite) || x2 <= x1 || y2 <= y1) throw new Error("Canva returned invalid outline bounds.");
-  return { path, bounds: { x1, y1, x2, y2 }, fillRule: rule || "nonzero" };
+  return { path, bounds: { x1, y1, x2, y2 }, fillRule: "nonzero" };
 }
 
 async function renderCanvaOutline(content: string, fontCode: string, token: string): Promise<Outline> {
