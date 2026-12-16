@@ -8,7 +8,7 @@ import { placeWordsOnOneLine } from "./word-layout";
 import { canvaRequest } from "@/lib/canva/request.mjs";
 const PAGE: Record<string, number> = { PF01: 1, PF02: 2, PF03: 3, PF04: 4, PF05: 5, PF06: 6, PF07: 7, PF08: 8 };
 type Job = { job?: { id?: string; status?: string; result?: { design?: { id?: string } }; urls?: string[]; error?: { message?: string } } };
-type Outline = { path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
+type Outline = { diagnostic?: { content: string; fontCode: string; pdfBase64: string; convertedSvg: string; weldedPath: string; fillRule: string }; path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
 
 // Script letters can overlap in Canva. Cricut otherwise cuts the shared edges
 // inside the word. Unite each glyph's filled shape while keeping its counters.
@@ -35,12 +35,6 @@ function weldGlyphs(pathData: string): string {
       } else {
         throw new Error("Canva returned a counter without a letter outline.");
       }
-    }
-    // Normalize only the contours within each original glyph before welding.
-    // Never apply even-odd to the combined overlapping letters.
-    for (const shape of glyphs) {
-      shape.reorient(false, true);
-      shape.fillRule = "nonzero";
     }
     let welded: paper.PathItem = glyphs[0];
     for (const next of glyphs.slice(1)) {
@@ -126,7 +120,7 @@ export function extractOutline(svg: string): Outline {
   const path = weldGlyphs(paths.join(" "));
   const [x1, y1, x2, y2] = svgPathBbox(path);
   if (![x1, y1, x2, y2].every(Number.isFinite) || x2 <= x1 || y2 <= y1) throw new Error("Canva returned invalid outline bounds.");
-  return { path, bounds: { x1, y1, x2, y2 }, fillRule: "nonzero" };
+  return { path, bounds: { x1, y1, x2, y2 }, fillRule: rule || "nonzero" };
 }
 
 async function renderCanvaOutline(content: string, fontCode: string, token: string): Promise<Outline> {
@@ -179,7 +173,11 @@ async function renderCanvaOutline(content: string, fontCode: string, token: stri
       vector.fonts.some(font => font.glyphsShown > 0 && !font.outlined && !font.isType3)) {
     throw new Error("Canva PDF did not provide complete vector font outlines. Remove effects or use a different font page.");
   }
-  return extractOutline(vector.svg);
+  const outline = extractOutline(vector.svg);
+  if (process.env.VERCEL_ENV === "preview" && /^(Explore\.?|Grow)$/i.test(content)) {
+    return { ...outline, diagnostic: { content, fontCode, pdfBase64: Buffer.from(bytes).toString("base64"), convertedSvg: vector.svg, weldedPath: outline.path, fillRule: outline.fillRule } };
+  }
+  return outline;
 }
 
 export async function generateCanvaOutline(content: string, fontCode: string): Promise<Outline> {
