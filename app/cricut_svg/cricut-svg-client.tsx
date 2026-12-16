@@ -12,7 +12,7 @@ const FONTS = [
   ["PF07", "Stars & Love"], ["PF08", "Monarda"],
 ] as const;
 type Row = { id: string; content: string; fontCode: string; width: string; quantity: string };
-type Outline = { path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
+type Outline = { diagnostic?: { content: string; fontCode: string; pdfBase64: string; convertedSvg: string; weldedPath: string; fillRule: string }; path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
 type ArtworkRow = { id: string; file: File | null; preview: string; link: string; sizeBy: ArtworkSizeMode; sizeValue: string; imageBounds: ArtworkBounds | null; quantity: string; threshold: string; minArea: string; invert: boolean; outline: ArtworkOutline | null; approved: boolean };
 function row(): Row { return { id: crypto.randomUUID(), content: "", fontCode: "PF01", width: "", quantity: "1" }; }
 function artworkRow(): ArtworkRow { return { id: crypto.randomUUID(), file: null, preview: "", link: "", sizeBy: "width", sizeValue: "", imageBounds: null, quantity: "1", threshold: "180", minArea: "8", invert: false, outline: null, approved: false }; }
@@ -33,6 +33,7 @@ function download(blob: Blob, filename: string) {
 }
 
 export default function CricutSvgClient({ initialOrderNumber = "" }: { initialOrderNumber?: string }) {
+  const [diagnostics, setDiagnostics] = useState<NonNullable<Outline["diagnostic"]>[]>([]);
   const [rows, setRows] = useState<Row[]>([row()]);
   const [artworks, setArtworks] = useState<ArtworkRow[]>([]);
   const [artworkBusy, setArtworkBusy] = useState("");
@@ -130,6 +131,10 @@ export default function CricutSvgClient({ initialOrderNumber = "" }: { initialOr
         if (!response.ok) throw new Error(`Content ${i + 1}: ${data.error || "Canva could not create a cut outline."}`);
         outline = data as Outline;
         outlineCache.current.set(cacheKey, outline);
+      }
+      if (outline.diagnostic) {
+        const diagnostic = outline.diagnostic;
+        setDiagnostics(old => [...old.filter(d => d.content !== diagnostic.content || d.fontCode !== diagnostic.fontCode), diagnostic]);
       }
       // Canva's rendered ink bounds establish the exact physical width.
       const b = outline.bounds;
@@ -300,6 +305,7 @@ export default function CricutSvgClient({ initialOrderNumber = "" }: { initialOr
       </section>
 
       <section className={styles.panel} aria-labelledby="settings-heading">
+        {diagnostics.length > 0 && <button type="button" className={styles.secondary} onClick={() => download(new Blob([JSON.stringify(diagnostics, null, 2)], { type: "application/json" }), "svg-regression-diagnostics.json")}>Download SVG diagnostics</button>}
         <div className={styles.sectionHeading}><h2 id="settings-heading">3. Optimize mats</h2><p>Uses multiple free-space layouts across the whole batch to reduce mat count and fill gaps.</p></div>
         <div className={styles.settings}>
           <div className={styles.matSize}><span>VINYL MAT SIZE</span><strong>11 × 16 cm</strong><small>Joy cuttable area: 10.795 × 15.875 cm</small></div>
