@@ -8,7 +8,7 @@ import { placeWordsOnOneLine } from "./word-layout";
 import { canvaRequest } from "@/lib/canva/request.mjs";
 const PAGE: Record<string, number> = { PF01: 1, PF02: 2, PF03: 3, PF04: 4, PF05: 5, PF06: 6, PF07: 7, PF08: 8 };
 type Job = { job?: { id?: string; status?: string; result?: { design?: { id?: string } }; urls?: string[]; error?: { message?: string } } };
-type Outline = { diagnostic?: { content: string; fontCode: string; pdfBase64: string; convertedSvg: string; weldedPath: string; fillRule: string }; path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
+type Outline = { diagnostics?: { content: string; fontCode: string; pdfBase64: string; convertedSvg: string; weldedPath: string; fillRule: string }[]; path: string; bounds: { x1: number; y1: number; x2: number; y2: number }; fillRule: "nonzero" | "evenodd" };
 
 // Script letters can overlap in Canva. Cricut otherwise cuts the shared edges
 // inside the word. Unite each glyph's filled shape while keeping its counters.
@@ -175,7 +175,7 @@ async function renderCanvaOutline(content: string, fontCode: string, token: stri
   }
   const outline = extractOutline(vector.svg);
   if (process.env.VERCEL_ENV === "preview" && /^(Explore\.?|Grow)$/i.test(content)) {
-    return { ...outline, diagnostic: { content, fontCode, pdfBase64: Buffer.from(bytes).toString("base64"), convertedSvg: vector.svg, weldedPath: outline.path, fillRule: outline.fillRule } };
+    return { ...outline, diagnostics: [{ content, fontCode, pdfBase64: Buffer.from(bytes).toString("base64"), convertedSvg: vector.svg, weldedPath: outline.path, fillRule: outline.fillRule }] };
   }
   return outline;
 }
@@ -192,5 +192,5 @@ export async function generateCanvaOutline(content: string, fontCode: string): P
   for (const word of unique) {
     outlines.set(word, await renderCanvaOutline(word, fontCode, token));
   }
-  return placeWordsOnOneLine(words.map(word => outlines.get(word)!));
+  return { ...placeWordsOnOneLine(words.map(word => outlines.get(word)!)), diagnostics: [...outlines.values()].flatMap(outline => outline.diagnostics ?? []) };
 }
